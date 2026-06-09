@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buscador de Grados Superiores</title>
+    
+    <!-- Fuente Poppins -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS para estilos rápidos y responsive -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        azuloscuro: '#003E93',
+                        azulclaro: '#109AD3',
+                        rosa: '#DB0789',
+                        fondo: '#F3F4F6'
+                    },
+                    fontFamily: {
+                        sans: ['Poppins', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Iconos Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body { background-color: #f8fafc; }
+        .card-hover { transition: all 0.3s ease; }
+        .card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 25px -5px rgba(0, 62, 147, 0.15);
+        }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #109AD3; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #003E93; }
+
+        /* Animación de carga */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #DB0789;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="text-gray-800 antialiased min-h-screen flex flex-col font-sans">
+
+    <!-- Cabecera con Logo -->
+    <header class="bg-gradient-to-r from-azuloscuro to-azulclaro text-white py-12 px-4 shadow-lg">
+        <div class="max-w-5xl mx-auto text-center flex flex-col items-center">
+            
+            <!-- Logo con fondo blanco -->
+            <div class="bg-white p-3 md:p-4 rounded-2xl shadow-md mb-8 inline-block">
+                <img src="https://www.academiam25.com/wp-content/uploads/2025/06/2-logos.png" alt="Academia M25 Logo" class="h-16 md:h-20 object-contain">
+            </div>
+
+            <h1 class="text-3xl md:text-5xl font-bold mb-4 tracking-tight">Encuentra tu Grado Superior</h1>
+            <p class="text-lg md:text-xl text-blue-100 max-w-2xl mx-auto font-light">
+                Consulta las notas de corte de las comunidades disponibles: <span id="listaComunidades" class="font-semibold text-white">cargando...</span>
+            </p>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal -->
+    <main class="flex-grow max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 -mt-8 relative z-10">
+        
+        <!-- Tarjeta de Búsqueda y Filtros -->
+        <div class="bg-white rounded-2xl shadow-xl p-6 md:p-8 mb-6 border border-gray-100">
+            
+            <div class="relative mb-6">
+                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <i data-lucide="search" class="text-gray-400 w-6 h-6"></i>
+                </div>
+                <input 
+                    type="text" 
+                    id="searchInput" 
+                    disabled
+                    class="block w-full pl-12 pr-4 py-4 bg-gray-50 border-2 border-gray-100 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-0 focus:border-rosa focus:bg-white transition-colors text-lg disabled:opacity-50 disabled:cursor-not-allowed" 
+                    placeholder="Buscando datos..."
+                >
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Comunidad Autónoma</label>
+                    <select id="filterComunidad" disabled class="w-full bg-gray-50 border border-gray-200 text-gray-700 py-3 px-4 rounded-lg focus:outline-none focus:border-azulclaro focus:ring-1 focus:ring-azulclaro disabled:opacity-50 disabled:cursor-not-allowed">
+                        <option value="">Todas las comunidades</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Familia Profesional</label>
+                    <select id="filterFamilia" disabled class="w-full bg-gray-50 border border-gray-200 text-gray-700 py-3 px-4 rounded-lg focus:outline-none focus:border-azulclaro focus:ring-1 focus:ring-azulclaro disabled:opacity-50 disabled:cursor-not-allowed">
+                        <option value="">Todas las familias</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Vía de Acceso</label>
+                    <select id="filterVia" disabled class="w-full bg-gray-50 border border-gray-200 text-gray-700 py-3 px-4 rounded-lg focus:outline-none focus:border-azulclaro focus:ring-1 focus:ring-azulclaro disabled:opacity-50 disabled:cursor-not-allowed">
+                        <option value="">Todas las vías</option>
+                        <!-- Las vías se generarán dinámicamente según lo que haya en los .js -->
+                    </select>
+                </div>
+            </div>
+            
+            <!-- NUEVOS FILTROS: Nota Media y Ordenación -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Mi Nota Media (Opcional)</label>
+                    <input 
+                        type="number" 
+                        id="filterNota" 
+                        disabled
+                        step="0.01" min="0" max="10"
+                        class="w-full bg-gray-50 border border-gray-200 text-gray-700 py-3 px-4 rounded-lg focus:outline-none focus:border-azulclaro focus:ring-1 focus:ring-azulclaro disabled:opacity-50 disabled:cursor-not-allowed" 
+                        placeholder="Ej: 6.5 (Muestra los grados a los que puedes acceder)"
+                    >
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Ordenar resultados</label>
+                    <select id="sortOption" disabled class="w-full bg-gray-50 border border-gray-200 text-gray-700 py-3 px-4 rounded-lg focus:outline-none focus:border-azulclaro focus:ring-1 focus:ring-azulclaro disabled:opacity-50 disabled:cursor-not-allowed">
+                        <option value="default">Por defecto</option>
+                        <option value="nota_desc">Nota de corte: Mayor a menor</option>
+                        <option value="nota_asc">Nota de corte: Menor a mayor</option>
+                        <option value="alfa_asc">Alfabéticamente (Ciclos A-Z)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-between items-center border-t pt-4">
+                <span id="resultsCount" class="text-sm font-semibold text-azulclaro flex items-center">
+                    <i data-lucide="loader-2" class="w-4 h-4 mr-2 animate-spin"></i> Cargando base de datos...
+                </span>
+                <button id="resetFilters" class="text-sm text-gray-500 hover:text-rosa font-medium flex items-center transition-colors">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4 mr-1"></i> Limpiar filtros
+                </button>
+            </div>
+        </div>
+
+        <!-- Mensaje de Advertencia sobre Baremos -->
+        <div class="bg-blue-50 border-l-4 border-azulclaro p-5 mb-8 rounded-r-xl shadow-sm">
+            <div class="flex">
+                <div class="flex-shrink-0">
+                    <i data-lucide="info" class="h-6 w-6 text-azulclaro mt-0.5"></i>
+                </div>
+                <div class="ml-4">
+                    <h3 class="text-sm font-bold text-azuloscuro uppercase tracking-wide mb-1">Importante: Sobre las puntuaciones de corte</h3>
+                    <p class="text-sm text-gray-700 leading-relaxed">
+                        Cada Comunidad Autónoma utiliza su propio <strong>sistema de baremación</strong>. Por este motivo, es posible que encuentres notas de corte superiores a 10 (por ejemplo, 15, 20 o más puntos). Estas cifras representan la suma total de puntos según su baremo específico, y no una nota académica tradicional sobre 10.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Estado de Carga Inicial -->
+        <div id="loadingState" class="text-center py-16">
+            <div class="loader mb-4"></div>
+            <h3 class="text-xl font-medium text-gray-700">Conectando con las bases de datos...</h3>
+            <p class="text-gray-500 mt-2">Estamos descargando la información de las comunidades.</p>
+        </div>
+
+        <!-- Contenedor de Paginación Superior -->
+        <div id="paginationContainerTop" class="hidden flex justify-center items-center space-x-1 md:space-x-2 mb-6 flex-wrap gap-y-2">
+            <!-- Los botones de paginación se generarán por JS -->
+        </div>
+
+        <!-- Contenedor de Resultados -->
+        <div id="resultsContainer" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+            <!-- Las tarjetas se inyectarán aquí -->
+        </div>
+
+        <!-- Contenedor de Paginación Inferior -->
+        <div id="paginationContainerBottom" class="hidden flex justify-center items-center space-x-1 md:space-x-2 mb-12 flex-wrap gap-y-2">
+            <!-- Los botones de paginación se generarán por JS -->
+        </div>
+
+        <!-- Estado Vacío -->
+        <div id="emptyState" class="hidden text-center py-16">
+            <i data-lucide="frown" class="w-16 h-16 text-gray-300 mx-auto mb-4"></i>
+            <h3 class="text-xl font-medium text-gray-700">No se han encontrado resultados</h3>
+            <p class="text-gray-500 mt-2">Intenta ajustar tu búsqueda o no hay datos cargados.</p>
+        </div>
+
+    </main>
+
+    <script>
+        // Inicializar iconos
+        lucide.createIcons();
+
+        // Variables globales
+        let datosGlobales = [];
+        let currentFilteredData = []; // Datos después de aplicar filtros
+        let currentPage = 1;
+        const itemsPerPage = 10;
+        
+        const searchInput = document.getElementById('searchInput');
+        const filterComunidad = document.getElementById('filterComunidad');
+        const filterFamilia = document.getElementById('filterFamilia');
+        const filterVia = document.getElementById('filterVia');
+        const filterNota = document.getElementById('filterNota');
+        const sortOption = document.getElementById('sortOption');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const paginationContainerTop = document.getElementById('paginationContainerTop');
+        const paginationContainerBottom = document.getElementById('paginationContainerBottom');
+        const resultsCount = document.getElementById('resultsCount');
+        const loadingState = document.getElementById('loadingState');
+        const emptyState = document.getElementById('emptyState');
+        const resetFiltersBtn = document.getElementById('resetFilters');
+
+        // =====================================================================
+        // 1. SISTEMA DE CARGA DINÁMICA DE ARCHIVOS .JS
+        // =====================================================================
+
+        function cargarScript(src) {
+            return new Promise((resolve) => {
+                const script = document.createElement('script');
+                script.src = src;
+                script.onload = () => {
+                    console.log(`✅ Archivo cargado: ${src}`);
+                    resolve(true);
+                };
+                script.onerror = () => {
+                    console.warn(`❌ Error al cargar archivo: ${src} (Puede que esté comentado o no exista)`);
+                    resolve(false); 
+                };
+                document.head.appendChild(script);
+            });
+        }
+
+        async function iniciarCargaDeDatos() {
+            try {
+                // 1. Cargamos el archivo de configuración principal
+                await cargarScript('config_comunidades.js');
+
+                // Verificamos si config_comunidades.js declaró la variable 'archivosComunidades'
+                if (typeof archivosComunidades === 'undefined' || !Array.isArray(archivosComunidades)) {
+                    throw new Error("No se encontró el array 'archivosComunidades' en config_comunidades.js");
+                }
+
+                // --- NUEVO: Mostrar comunidades disponibles en la cabecera ---
+                const nombresComunidades = archivosComunidades.map(archivo => {
+                    let nombre = archivo.replace('.js', '');
+                    nombre = nombre.charAt(0).toUpperCase() + nombre.slice(1);
+                    // Correcciones ortográficas y de formato comunes
+                    const mapaNombres = { 
+                        'cataluna': 'Cataluña', 'andalucia': 'Andalucía', 'aragon': 'Aragón', 
+                        'castillalamancha': 'Castilla-La Mancha', 'castillayleon': 'Castilla y León', 
+                        'paisvasco': 'País Vasco', 'valencia': 'Com. Valenciana' 
+                    };
+                    return mapaNombres[nombre.toLowerCase()] || nombre;
+                });
+                
+                const listaComunidadesSpan = document.getElementById('listaComunidades');
+                if (listaComunidadesSpan) {
+                    listaComunidadesSpan.textContent = nombresComunidades.join(', ') + '.';
+                }
+
+                // 2. Cargamos en paralelo todos los scripts listados
+                const promesasScripts = archivosComunidades.map(archivo => cargarScript(archivo));
+                await Promise.all(promesasScripts);
+
+                // 3. Procesamos los datos que han dejado los scripts en memoria (window)
+                procesarDatosDeScripts();
+
+            } catch (error) {
+                console.error("Error en la carga dinámica:", error);
+                loadingState.innerHTML = `
+                    <i data-lucide="alert-triangle" class="w-12 h-12 text-red-500 mx-auto mb-4"></i>
+                    <h3 class="text-xl font-medium text-red-700">Error de conexión</h3>
+                    <p class="text-red-500 mt-2">${error.message}</p>
+                `;
+                lucide.createIcons();
+            }
+        }
+
+        // =====================================================================
+        // 2. PROCESAMIENTO Y NORMALIZACIÓN DE DATOS ROBUSTO
+        // =====================================================================
+
+        function procesarDatosDeScripts() {
+            let datosCombinados = [];
+            let logDepuracion = [];
+
+            // Diccionario para traducir los códigos de las vías a texto entendible
+            const traducirVia = (via) => {
+                if (!via) return 'General';
+                const v = via.toLowerCase().trim();
+                const mapa = {
+                    'a1': 'Vía A1 (Bachillerato Afín)',
+                    'a2': 'Vía A2 (Bachillerato No Afín)',
+                    'a': 'Vía A (Bachillerato)',
+                    'b': 'Vía B (Grado Medio)',
+                    'c': 'Vía C (Prueba Acceso / Otras)',
+                    'gradoc': 'Vía C (Prueba Acceso / Otras)'
+                };
+                // Si la vía está en el mapa la traduce, si no, le pone la primera letra mayúscula
+                return mapa[v] || (via.charAt(0).toUpperCase() + via.slice(1));
+            };
+
+            for (const key in window) {
+                if (key.includes('_NOTAS_CORTE') || key.includes('DATOS_FP')) {
+                    const datosComunidad = window[key];
+                    logDepuracion.push(`Analizando variable: ${key}`);
+                    
+                    let registrosCrudos = [];
+                    let comunidadNombre = "Comunidad Desconocida";
+
+                    if (datosComunidad && datosComunidad.meta && datosComunidad.meta.comunidad) {
+                        comunidadNombre = datosComunidad.meta.comunidad;
+                    }
+
+                    if (Array.isArray(datosComunidad)) {
+                        registrosCrudos = datosComunidad;
+                    } else if (typeof datosComunidad === 'object' && datosComunidad !== null) {
+                        // BÚSQUEDA INTELIGENTE: Buscamos el array más grande de objetos.
+                        // Esto evita confundirse con índices numéricos como "SSCS02": [724, 725]
+                        let maxLen = 0;
+                        let propElegida = "";
+                        
+                        for (let prop in datosComunidad) {
+                            if (Array.isArray(datosComunidad[prop]) && datosComunidad[prop].length > 0) {
+                                const firstItem = datosComunidad[prop][0];
+                                if (typeof firstItem === 'object' && firstItem !== null && !Array.isArray(firstItem)) {
+                                    if (datosComunidad[prop].length > maxLen) {
+                                        maxLen = datosComunidad[prop].length;
+                                        registrosCrudos = datosComunidad[prop];
+                                        propElegida = prop;
+                                    }
+                                }
+                            }
+                        }
+                        
+                        if (maxLen > 0) {
+                             logDepuracion.push(`- Datos encontrados en propiedad '${propElegida}' (${maxLen} registros)`);
+                        }
+                    }
+
+                    // Mapeo inteligente con normalización extrema de campos
+                    registrosCrudos.forEach(rawItem => {
+                        // 1. Normalizar las claves (quita mayúsculas, espacios, guiones, tildes)
+                        let item = {};
+                        for (let k in rawItem) {
+                            let nk = k.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+                            item[nk] = rawItem[k];
+                        }
+
+                        // 2. Extraer datos base buscando por sinónimos
+                        let baseRecord = {
+                            comunidad: item.comunidad || comunidadNombre,
+                            municipio: item.municipio || item.localidad || item.poblacion || 'Sin municipio',
+                            centro: item.centro || item.nombrecentro || item.instituto || item.colegio || 'Sin centro',
+                            familia: item.familia || item.familiaprofesional || 'Sin familia',
+                            ciclo: item.ciclo || item.nombreciclo || item.ciclocodigo || item.titulo || 'Sin título',
+                        };
+
+                        const extraerNota = (val) => {
+                            if (typeof val === 'object' && val !== null) {
+                                return parseFloat(val.nota || val.notacorte || val.corte || 0);
+                            }
+                            if (typeof val === 'string') return parseFloat(val.replace(',', '.')) || 0;
+                            return parseFloat(val) || 0;
+                        };
+
+                        // 3. Detectar dónde están las notas y TRADUCIR las vías
+                        const tieneViasObj = item.vias && typeof item.vias === 'object' && !Array.isArray(item.vias);
+                        const tieneNotasObj = item.notas && typeof item.notas === 'object' && !Array.isArray(item.notas);
+                        
+                        if (tieneViasObj) {
+                            for (let via in rawItem.vias) { 
+                                datosCombinados.push({ ...baseRecord, viaAcceso: traducirVia(via), notaCorte: extraerNota(rawItem.vias[via]) });
+                            }
+                        } else if (tieneNotasObj) {
+                            for (let via in rawItem.notas) {
+                                datosCombinados.push({ ...baseRecord, viaAcceso: traducirVia(via), notaCorte: extraerNota(rawItem.notas[via]) });
+                            }
+                        } else if (item.notabachillerato !== undefined || item.notaprueba !== undefined || item.notagm !== undefined) {
+                            if (item.notabachillerato !== undefined) datosCombinados.push({ ...baseRecord, viaAcceso: 'Vía A (Bachillerato)', notaCorte: extraerNota(item.notabachillerato) });
+                            if (item.notagm !== undefined || item.notagradomedio !== undefined) datosCombinados.push({ ...baseRecord, viaAcceso: 'Vía B (Grado Medio)', notaCorte: extraerNota(item.notagm || item.notagradomedio) });
+                            if (item.notaprueba !== undefined) datosCombinados.push({ ...baseRecord, viaAcceso: 'Vía C (Prueba Acceso / Otras)', notaCorte: extraerNota(item.notaprueba) });
+                        } else {
+                            let viaOriginal = rawItem.viaacceso || rawItem.via || rawItem.cupo || rawItem.via_acceso || 'General';
+                            datosCombinados.push({ ...baseRecord, viaAcceso: traducirVia(viaOriginal), notaCorte: extraerNota(item.notacorte || item.nota || item.corte) });
+                        }
+                    });
+                }
+            }
+
+            // LIMPIEZA DE DATOS: Eliminamos los registros que no tengan una nota de corte válida (> 0)
+            datosGlobales = datosCombinados.filter(item => item.notaCorte > 0);
+            
+            if (datosGlobales.length === 0) {
+                 mostrarDepuracion(logDepuracion);
+                 return;
+            }
+
+            inicializarInterfaz();
+        }
+
+        function mostrarDepuracion(logLineas) {
+            loadingState.classList.add('hidden');
+            resultsContainer.classList.add('hidden');
+            paginationContainerTop.classList.add('hidden');
+            paginationContainerBottom.classList.add('hidden');
+            emptyState.classList.remove('hidden');
+            
+            let htmlEstructura = "";
+            for (const key in window) {
+                if (key.includes('_NOTAS_CORTE') || key.includes('DATOS_FP')) {
+                    const obj = window[key];
+                    for (let prop in obj) {
+                        if (Array.isArray(obj[prop])) {
+                            let tipo = obj[prop].length > 0 ? typeof obj[prop][0] : 'vacío';
+                            if(tipo === 'object' && obj[prop][0] !== null && !Array.isArray(obj[prop][0])) {
+                                htmlEstructura += `<div class="ml-4 text-sm text-green-600">- <strong>${prop}</strong>: Array de ${obj[prop].length} objetos.<br><span class="text-xs text-gray-400">Ejemplo: ${JSON.stringify(obj[prop][0]).substring(0, 80)}...</span></div>`;
+                            } else {
+                                htmlEstructura += `<div class="ml-4 text-sm text-blue-600">- <strong>${prop}</strong>: Array de ${obj[prop].length} elementos (Tipo interno: ${tipo})</div>`;
+                            }
+                        }
+                    }
+                }
+            }
+
+            emptyState.innerHTML = `
+                <i data-lucide="file-search" class="w-16 h-16 text-yellow-500 mx-auto mb-4"></i>
+                <h3 class="text-xl font-medium text-gray-700">Análisis del archivo de datos</h3>
+                <p class="text-gray-500 mt-2 max-w-lg mx-auto">No se ha podido mapear la estructura de tu archivo con las tarjetas. He escaneado el documento para ver qué está fallando.</p>
+                <div class="mt-6 p-4 bg-gray-50 border border-gray-200 rounded-lg text-left overflow-auto max-h-48 font-mono text-sm shadow-inner mb-4">
+                    <strong>Log de análisis:</strong><br>
+                    ${logLineas.join('<br>')}
+                </div>
+                <div class="p-4 bg-gray-50 border border-gray-200 rounded-lg text-left overflow-auto max-h-64 font-mono text-sm shadow-inner">
+                    <strong>Estructura detectada en el archivo:</strong><br>
+                    ${htmlEstructura || 'No se han detectado arrays válidos en memoria.'}
+                </div>
+                <p class="text-azulclaro mt-4 font-semibold text-sm">👉 Copia y pégame los textos de las cajas grises para que sepa exactamente qué esquema de datos genera tu archivo.</p>
+            `;
+            lucide.createIcons();
+        }
+
+        // =====================================================================
+        // 3. LÓGICA DE LA INTERFAZ Y FILTROS
+        // =====================================================================
+
+        function inicializarInterfaz() {
+            loadingState.classList.add('hidden');
+            
+            searchInput.disabled = false;
+            filterComunidad.disabled = false;
+            filterFamilia.disabled = false;
+            filterVia.disabled = false;
+            filterNota.disabled = false;
+            sortOption.disabled = false;
+            searchInput.placeholder = "Buscar por ciclo, centro, municipio o familia...";
+
+            poblarSelects();
+            aplicarFiltros(); // Inicializa el filtrado, ordenación y paginación
+            configurarEventos();
+        }
+
+        function poblarSelects() {
+            // Extraer valores únicos limpios y ordenados
+            const comunidades = [...new Set(datosGlobales.map(item => item.comunidad).filter(Boolean))].sort();
+            const familias = [...new Set(datosGlobales.map(item => item.familia).filter(Boolean))].sort();
+            const vias = [...new Set(datosGlobales.map(item => item.viaAcceso).filter(Boolean))].sort();
+
+            comunidades.forEach(comunidad => {
+                filterComunidad.innerHTML += `<option value="${comunidad}">${comunidad}</option>`;
+            });
+
+            familias.forEach(familia => {
+                filterFamilia.innerHTML += `<option value="${familia}">${familia}</option>`;
+            });
+
+            // Poblar las vías de acceso de manera dinámica
+            filterVia.innerHTML = '<option value="">Todas las vías</option>';
+            vias.forEach(via => {
+                filterVia.innerHTML += `<option value="${via}">${via}</option>`;
+            });
+        }
+
+        function aplicarFiltros() {
+            const texto = searchInput.value.toLowerCase().trim();
+            const comunidad = filterComunidad.value;
+            const familia = filterFamilia.value;
+            const via = filterVia.value;
+            const miNota = parseFloat(filterNota.value) || null;
+
+            currentFilteredData = datosGlobales.filter(item => {
+                const cicloStr = item.ciclo ? item.ciclo.toLowerCase() : '';
+                const centroStr = item.centro ? item.centro.toLowerCase() : '';
+                const muniStr = item.municipio ? item.municipio.toLowerCase() : '';
+                const famStr = item.familia ? item.familia.toLowerCase() : '';
+
+                const matchTexto = 
+                    cicloStr.includes(texto) ||
+                    centroStr.includes(texto) ||
+                    muniStr.includes(texto) ||
+                    famStr.includes(texto);
+                
+                const matchComunidad = comunidad === "" || item.comunidad === comunidad;
+                const matchFamilia = familia === "" || item.familia === familia;
+                const matchVia = via === "" || item.viaAcceso === via;
+
+                // Lógica de "Mi Nota"
+                let matchNota = true;
+                if (miNota !== null) {
+                    // Como ya hemos limpiado las notas vacías, aquí solo comparamos si es mayor
+                    if (item.notaCorte > miNota) {
+                        matchNota = false;
+                    }
+                }
+
+                return matchTexto && matchComunidad && matchFamilia && matchVia && matchNota;
+            });
+
+            ordenarDatos();
+        }
+
+        function ordenarDatos() {
+            const orden = sortOption.value;
+            
+            if (orden === 'nota_desc') {
+                currentFilteredData.sort((a, b) => b.notaCorte - a.notaCorte);
+            } else if (orden === 'nota_asc') {
+                currentFilteredData.sort((a, b) => a.notaCorte - b.notaCorte);
+            } else if (orden === 'alfa_asc') {
+                currentFilteredData.sort((a, b) => a.ciclo.localeCompare(b.ciclo));
+            }
+
+            currentPage = 1; // Volver a la primera página tras ordenar o filtrar
+            renderizarResultados();
+        }
+
+        function renderizarResultados() {
+            resultsContainer.innerHTML = "";
+            resultsCount.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 mr-1"></i> ${currentFilteredData.length} resultado${currentFilteredData.length !== 1 ? 's' : ''}`;
+            lucide.createIcons();
+
+            if (currentFilteredData.length === 0) {
+                resultsContainer.classList.add('hidden');
+                paginationContainerTop.classList.add('hidden');
+                paginationContainerBottom.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            resultsContainer.classList.remove('hidden');
+            emptyState.classList.add('hidden');
+
+            // Limitamos la visualización según la página actual
+            const startIndex = (currentPage - 1) * itemsPerPage;
+            const endIndex = startIndex + itemsPerPage;
+            const datosAMostrar = currentFilteredData.slice(startIndex, endIndex);
+
+            datosAMostrar.forEach(item => {
+                const notaNum = item.notaCorte;
+                const notaColor = notaNum >= 8.5 ? 'bg-rosa text-white' : 'bg-blue-50 text-azuloscuro border border-blue-100';
+                
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col h-full card-hover relative overflow-hidden";
+                
+                card.innerHTML = `
+                    <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-azuloscuro to-azulclaro"></div>
+                    <div class="flex-grow">
+                        <div class="text-xs font-semibold text-azulclaro uppercase tracking-wider mb-2 flex items-center gap-1">
+                            <i data-lucide="book-open" class="w-3 h-3"></i> ${item.familia}
+                        </div>
+                        <h3 class="text-lg font-bold text-gray-900 leading-tight mb-2">${item.ciclo}</h3>
+                        
+                        <div class="space-y-1 mb-4 mt-4">
+                            <div class="flex items-center text-sm text-gray-600">
+                                <i data-lucide="school" class="w-4 h-4 mr-2 text-gray-400"></i>
+                                <span class="font-medium">${item.centro}</span>
+                            </div>
+                            <div class="flex items-center text-sm text-gray-600">
+                                <i data-lucide="map-pin" class="w-4 h-4 mr-2 text-gray-400"></i>
+                                <span>${item.municipio} (${item.comunidad})</span>
+                            </div>
+                             <div class="flex items-center text-sm text-gray-600">
+                                <i data-lucide="user-check" class="w-4 h-4 mr-2 text-gray-400"></i>
+                                <span>Vía: <span class="font-medium">${item.viaAcceso}</span></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-4 border-t border-gray-50 flex justify-between items-center">
+                        <span class="text-sm font-medium text-gray-500">Nota de corte:</span>
+                        <span class="text-xl font-bold px-3 py-1 rounded-md ${notaColor}">
+                            ${notaNum > 0 ? notaNum.toFixed(2) : 'N/A'}
+                        </span>
+                    </div>
+                `;
+                resultsContainer.appendChild(card);
+            });
+
+            lucide.createIcons();
+            renderizarPaginacion();
+        }
+
+        function renderizarPaginacion() {
+            paginationContainerTop.innerHTML = "";
+            paginationContainerBottom.innerHTML = "";
+            const totalPages = Math.ceil(currentFilteredData.length / itemsPerPage);
+
+            if (totalPages <= 1) {
+                paginationContainerTop.classList.add('hidden');
+                paginationContainerBottom.classList.add('hidden');
+                return;
+            }
+            paginationContainerTop.classList.remove('hidden');
+            paginationContainerBottom.classList.remove('hidden');
+
+            const createBtn = (texto, disabled, onClickFn, isCurrent = false) => {
+                const btn = document.createElement('button');
+                btn.innerHTML = texto;
+                btn.disabled = disabled;
+                if (disabled) {
+                    btn.className = 'px-3 py-1 md:px-4 md:py-2 text-sm md:text-base rounded-md border bg-gray-50 text-gray-400 cursor-not-allowed';
+                } else if (isCurrent) {
+                    btn.className = 'px-3 py-1 md:px-4 md:py-2 text-sm md:text-base rounded-md border bg-azulclaro text-white border-azulclaro font-semibold shadow-sm';
+                } else {
+                    btn.className = 'px-3 py-1 md:px-4 md:py-2 text-sm md:text-base rounded-md border bg-white text-gray-700 hover:bg-blue-50 hover:text-azulclaro hover:border-azulclaro transition-colors font-medium';
+                }
+                if (!disabled) btn.addEventListener('click', onClickFn);
+                return btn;
+            };
+
+            const scrollToTop = () => {
+                window.scrollTo({ top: document.querySelector('.bg-white.rounded-2xl').offsetTop - 20, behavior: 'smooth' });
+            };
+
+            const construirControles = (container) => {
+                // Anterior
+                container.appendChild(createBtn('<i data-lucide="chevron-left" class="w-4 h-4 md:w-5 md:h-5"></i>', currentPage === 1, () => {
+                    currentPage--; renderizarResultados(); scrollToTop();
+                }));
+
+                // Lógica de páginas (máx 5)
+                let startPage = Math.max(1, currentPage - 2);
+                let endPage = Math.min(totalPages, currentPage + 2);
+
+                if (startPage > 1) {
+                    container.appendChild(createBtn('1', false, () => { currentPage = 1; renderizarResultados(); scrollToTop(); }));
+                    if (startPage > 2) {
+                        const dots = document.createElement('span');
+                        dots.className = 'px-1 md:px-2 text-gray-400';
+                        dots.innerText = "...";
+                        container.appendChild(dots);
+                    }
+                }
+
+                for (let i = startPage; i <= endPage; i++) {
+                    container.appendChild(createBtn(i, false, () => { currentPage = i; renderizarResultados(); scrollToTop(); }, currentPage === i));
+                }
+
+                if (endPage < totalPages) {
+                    if (endPage < totalPages - 1) {
+                        const dots = document.createElement('span');
+                        dots.className = 'px-1 md:px-2 text-gray-400';
+                        dots.innerText = "...";
+                        container.appendChild(dots);
+                    }
+                    container.appendChild(createBtn(totalPages, false, () => { currentPage = totalPages; renderizarResultados(); scrollToTop(); }));
+                }
+
+                // Siguiente
+                container.appendChild(createBtn('<i data-lucide="chevron-right" class="w-4 h-4 md:w-5 md:h-5"></i>', currentPage === totalPages, () => {
+                    currentPage++; renderizarResultados(); scrollToTop();
+                }));
+            };
+
+            construirControles(paginationContainerTop);
+            construirControles(paginationContainerBottom);
+
+            lucide.createIcons();
+        }
+
+        function configurarEventos() {
+            searchInput.addEventListener('input', aplicarFiltros);
+            filterComunidad.addEventListener('change', aplicarFiltros);
+            filterFamilia.addEventListener('change', aplicarFiltros);
+            filterVia.addEventListener('change', aplicarFiltros);
+            filterNota.addEventListener('input', aplicarFiltros);
+            sortOption.addEventListener('change', aplicarFiltros);
+
+            resetFiltersBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                filterComunidad.value = '';
+                filterFamilia.value = '';
+                filterVia.value = '';
+                filterNota.value = '';
+                sortOption.value = 'default';
+                aplicarFiltros();
+            });
+        }
+
+        // Arrancar la app y solicitar los datos al cargar el DOM
+        document.addEventListener('DOMContentLoaded', iniciarCargaDeDatos);
+
+    </script>
+</body>
+</html>
